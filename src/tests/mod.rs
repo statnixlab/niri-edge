@@ -17,6 +17,7 @@ mod minimize_ipc;
 mod pointer_warping;
 mod remove_output;
 mod titlebar_column;
+mod titlebar_double_click;
 mod transactions;
 mod virtual_pointer;
 mod window_opening;
