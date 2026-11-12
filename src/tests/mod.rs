@@ -16,6 +16,7 @@ mod minimize_capture;
 mod minimize_ipc;
 mod pointer_warping;
 mod remove_output;
+mod titlebar_column;
 mod transactions;
 mod virtual_pointer;
 mod window_opening;
