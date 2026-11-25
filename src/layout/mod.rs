@@ -2425,8 +2425,10 @@ impl<W: LayoutElement> Layout<W> {
             }
         }
 
+        // A minimized window has a valid id but is in no workspace: IPC clients
+        // (e.g. Clavis) can race with minimization, so ignore it instead of panicking.
         let workspace = if let Some(id) = id {
-            Some(self.workspaces_mut().find(|ws| ws.has_window(id)).unwrap())
+            self.workspaces_mut().find(|ws| ws.has_window(id))
         } else {
             self.active_workspace_mut()
         };
@@ -3475,8 +3477,10 @@ impl<W: LayoutElement> Layout<W> {
             }
         }
 
+        // A minimized window has a valid id but is in no workspace: IPC clients
+        // (e.g. Clavis) can race with minimization, so ignore it instead of panicking.
         let workspace = if let Some(id) = id {
-            Some(self.workspaces_mut().find(|ws| ws.has_window(id)).unwrap())
+            self.workspaces_mut().find(|ws| ws.has_window(id))
         } else {
             self.active_workspace_mut()
         };
