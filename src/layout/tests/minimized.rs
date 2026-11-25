@@ -563,3 +563,22 @@ fn floating_restore_into_empty_working_area_has_finite_geometry() {
     assert!(geometry.size.w.is_finite() && geometry.size.h.is_finite());
     assert!(geometry.size.w > 0. && geometry.size.h > 0.);
 }
+
+#[test]
+fn window_actions_by_id_ignore_minimized_windows() {
+    // IPC resolves ids of minimized windows too; a client racing with
+    // minimization (Clavis floating parallax) must not crash the compositor.
+    let mut layout = check_ops([Op::AddOutput(1), add(1, true), add(2, false)]);
+    settle(&mut layout);
+    assert!(layout.minimize_window(&1));
+    layout.move_floating_window(
+        Some(&1),
+        PositionChange::SetFixed(0.),
+        PositionChange::SetFixed(0.),
+        true,
+    );
+    layout.center_window(Some(&1));
+    assert!(!layout.has_window(&1));
+    assert!(layout.has_managed_window(&1));
+    settle(&mut layout);
+}
