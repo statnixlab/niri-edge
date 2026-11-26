@@ -57,6 +57,48 @@ fn floating_top_boundary_config_and_command_moves() {
 }
 
 #[test]
+fn floating_resize_tracks_bottom_panel_reservation() {
+    let mut layout = setup(true);
+    let ws = layout.workspaces_mut().find(|ws| ws.has_window(&1)).unwrap();
+    for reserved in [62., 0., 80.] {
+        ws.set_view_size(
+            smithay::output::Scale::Fractional(1.25),
+            Transform::Normal,
+            (1280., 720.4).into(),
+            Rectangle::new((0., 30.).into(), (1280., 690. - reserved).into()),
+        );
+        ws.move_floating_window(
+            Some(&1),
+            PositionChange::SetFixed(100.),
+            PositionChange::SetFixed(-1000.),
+            false,
+        );
+        let top_limit = ws.floating().tiles_with_offsets().next().unwrap().1.y;
+        ws.move_floating_window(
+            Some(&1),
+            PositionChange::SetFixed(100.),
+            PositionChange::SetFixed(100.),
+            false,
+        );
+        for edge in [ResizeEdge::BOTTOM, ResizeEdge::BOTTOM_RIGHT, ResizeEdge::TOP] {
+            assert!(ws.interactive_resize_begin(1, edge));
+            let dy = if edge == ResizeEdge::TOP { -1000. } else { 1000. };
+            assert!(ws.interactive_resize_update(&1, (0., dy).into()));
+            let (tile, pos) = ws.floating().tiles_with_offsets().next().unwrap();
+            let height = tile.window().0.requested_size.get().unwrap().h;
+            let expected = if reserved == 0. {
+                tile.window().size().h + 1000
+            } else {
+                let top = if edge == ResizeEdge::TOP { top_limit } else { pos.y };
+                (720. - reserved - top).floor() as i32
+            };
+            assert_eq!(height, expected);
+            ws.interactive_resize_end(Some(&1));
+        }
+    }
+}
+
+#[test]
 fn floating_top_boundary_drag_is_clamped_before_release_and_can_move_back_down() {
     let mut layout = setup(true);
     move_to(&mut layout, 100., 100.);
