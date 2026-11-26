@@ -1332,7 +1332,25 @@ impl<W: LayoutElement> FloatingSpace<W> {
                 dy = -dy;
             };
 
-            let window_height = (original_window_size.h + dy).round() as i32;
+            let mut window_height = (original_window_size.h + dy).round() as i32;
+            // Layer-shell reports its work area in rounded logical pixels. Only
+            // constrain the drag while something actually reserves the bottom.
+            let bottom = self.working_area.loc.y + self.working_area.size.h;
+            if bottom < self.view_size.h.round() {
+                let idx = self.idx_of(window).unwrap();
+                let data = &self.data[idx];
+                let top = if edges.contains(ResizeEdge::TOP) {
+                    // A top-edge drag normally keeps the bottom fixed, until
+                    // the configured upper boundary stops the top from moving.
+                    data.top_boundary
+                } else {
+                    Some(data.logical_pos.y)
+                };
+                if let Some(top) = top {
+                    let max_height = self.tiles[idx].window_height_for_tile_height(bottom - top);
+                    window_height = window_height.min(max_height.floor() as i32);
+                }
+            }
             self.set_window_height(Some(window), SizeChange::SetFixed(window_height), false);
         }
 
