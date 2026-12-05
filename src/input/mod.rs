@@ -20,7 +20,7 @@ use smithay::backend::input::{
     TabletToolTipState, TouchEvent,
 };
 use smithay::backend::libinput::LibinputInputBackend;
-use smithay::desktop::layer_map_for_output;
+use smithay::desktop::{layer_map_for_output, Window};
 use smithay::input::dnd::DnDGrab;
 use smithay::input::keyboard::{keysyms, KeyboardSource, Keysym, Layout, ModifiersState};
 use smithay::input::pointer::{
@@ -917,6 +917,16 @@ impl State {
         for bind in binds {
             self.handle_bind(bind, false, time);
         }
+    }
+
+    /// Pinning a window on top makes it floating: only floating windows can stack above others.
+    fn after_always_on_top_toggled(&mut self, window: &Window, on_top: bool) {
+        if on_top {
+            self.niri.layout.set_window_floating(Some(window), true);
+            self.niri.layout.activate_window(window);
+        }
+        // FIXME: granular
+        self.niri.queue_redraw_all();
     }
 
     pub fn do_action(&mut self, action: Action, allow_when_locked: bool, time: InputTime) {
@@ -2640,6 +2650,28 @@ impl State {
                         // FIXME: granular
                         self.niri.queue_redraw_all();
                     }
+                }
+            }
+            Action::ToggleWindowAlwaysOnTop => {
+                let toggled = self
+                    .niri
+                    .layout
+                    .active_workspace_mut()
+                    .and_then(|ws| ws.active_window_mut())
+                    .map(|window| (window.window.clone(), window.toggle_always_on_top()));
+                if let Some((window, on_top)) = toggled {
+                    self.after_always_on_top_toggled(&window, on_top);
+                }
+            }
+            Action::ToggleWindowAlwaysOnTopById(id) => {
+                let toggled = self
+                    .niri
+                    .layout
+                    .workspaces_mut()
+                    .find_map(|ws| ws.windows_mut().find(|w| w.id().get() == id))
+                    .map(|window| (window.window.clone(), window.toggle_always_on_top()));
+                if let Some((window, on_top)) = toggled {
+                    self.after_always_on_top_toggled(&window, on_top);
                 }
             }
             Action::SetDynamicCastWindow => {

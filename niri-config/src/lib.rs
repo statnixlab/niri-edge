@@ -2438,6 +2438,7 @@ mod tests {
                     geometry_corner_radius: None,
                     clip_to_geometry: None,
                     baba_is_float: None,
+                    always_on_top: None,
                     block_out_from: None,
                     variable_refresh_rate: Some(
                         FullscreenOnly,
