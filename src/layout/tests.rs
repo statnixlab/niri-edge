@@ -225,6 +225,10 @@ impl LayoutElement for TestWindow {
 
     fn set_bounds(&self, _bounds: Size<i32, Logical>) {}
 
+    fn is_always_on_top(&self) -> bool {
+        self.0.rules.always_on_top == Some(true)
+    }
+
     fn is_ignoring_opacity_window_rule(&self) -> bool {
         false
     }

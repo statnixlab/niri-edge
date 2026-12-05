@@ -1199,6 +1199,20 @@ pub enum Action {
         #[cfg_attr(feature = "clap", arg(long))]
         id: Option<u64>,
     },
+    /// Toggle whether a window stays on top of other windows.
+    ///
+    /// A tiled window is made floating when it is pinned on top.
+    #[cfg_attr(
+        feature = "clap",
+        clap(about = "Toggle whether the focused window stays on top")
+    )]
+    ToggleWindowAlwaysOnTop {
+        /// Id of the window.
+        ///
+        /// If `None`, uses the focused window.
+        #[cfg_attr(feature = "clap", arg(long))]
+        id: Option<u64>,
+    },
     /// Set the dynamic cast target to a window.
     #[cfg_attr(
         feature = "clap",

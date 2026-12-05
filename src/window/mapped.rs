@@ -106,6 +106,9 @@ pub struct Mapped {
     /// Whether this window should ignore opacity set through window rules.
     ignore_opacity_window_rule: bool,
 
+    /// Runtime always-on-top state set by the toggle action; overrides the window rule.
+    always_on_top_override: Option<bool>,
+
     /// Buffer to draw instead of the window when it should be blocked out.
     block_out_buffer: RefCell<SolidColorBuffer>,
 
@@ -299,6 +302,7 @@ impl Mapped {
             is_floating: false,
             is_window_cast_target: false,
             ignore_opacity_window_rule: false,
+            always_on_top_override: None,
             block_out_buffer: RefCell::new(SolidColorBuffer::new((0., 0.), [0., 0., 0., 1.])),
             blur_config: config.blur,
             animate_next_configure: false,
@@ -397,6 +401,13 @@ impl Mapped {
 
     pub fn toggle_ignore_opacity_window_rule(&mut self) {
         self.ignore_opacity_window_rule = !self.ignore_opacity_window_rule;
+    }
+
+    /// Flip the window's always-on-top state and return the new state.
+    pub fn toggle_always_on_top(&mut self) -> bool {
+        let on_top = !self.is_always_on_top();
+        self.always_on_top_override = Some(on_top);
+        on_top
     }
 
     pub fn set_is_focused(&mut self, is_focused: bool) {
@@ -1239,6 +1250,11 @@ impl LayoutElement for Mapped {
 
     fn is_ignoring_opacity_window_rule(&self) -> bool {
         self.ignore_opacity_window_rule
+    }
+
+    fn is_always_on_top(&self) -> bool {
+        self.always_on_top_override
+            .unwrap_or(self.rules.always_on_top == Some(true))
     }
 
     fn requested_size(&self) -> Option<Size<i32, Logical>> {

@@ -123,6 +123,10 @@ pub struct ResolvedWindowRules {
     /// Whether to bob this window up and down.
     pub baba_is_float: Option<bool>,
 
+    /// Whether this floating window stays above other windows, even when
+    /// floating windows follow focus and the tiling layer is focused.
+    pub always_on_top: Option<bool>,
+
     /// Whether to block out this window from certain render targets.
     pub block_out_from: Option<BlockOutFrom>,
 
@@ -330,6 +334,9 @@ impl ResolvedWindowRules {
                 }
                 if let Some(x) = rule.baba_is_float {
                     resolved.baba_is_float = Some(x);
+                }
+                if let Some(x) = rule.always_on_top {
+                    resolved.always_on_top = Some(x);
                 }
                 if let Some(x) = rule.block_out_from {
                     resolved.block_out_from = Some(x);
