@@ -476,3 +476,67 @@ proptest! {
         }
     }
 }
+
+fn add_floating_on_top(ws: &mut Workspace<TestWindow>, id: usize, on_top: bool) {
+    let mut params = TestWindowParams::new(id);
+    params.rules = Some(ResolvedWindowRules {
+        always_on_top: Some(on_top),
+        ..Default::default()
+    });
+    let tile = ws.make_tile(TestWindow::new(params));
+    ws.add_tile(
+        tile,
+        WorkspaceAddWindowTarget::Auto,
+        ActivateWindow::Yes,
+        ColumnWidth::Fixed(800.),
+        false,
+        true,
+        None,
+    );
+    settle(ws);
+    ws.move_floating_window(
+        Some(&id),
+        PositionChange::SetFixed(100.),
+        PositionChange::SetFixed(100.),
+        false,
+    );
+    settle(ws);
+}
+
+#[test]
+fn floating_stacking_always_on_top_is_not_lowered_by_tiling_focus() {
+    let mut ws = setup(true);
+    add_floating_on_top(&mut ws, 3, true);
+    let p = overlap(&ws);
+    assert!(ws.activate_window(&1));
+    settle(&mut ws);
+    // The ordinary float is lowered, the pinned one stays above the tiling layer.
+    assert!(!ws.floating_window_above_scrolling(&2));
+    assert!(ws.floating_window_above_scrolling(&3));
+    assert_eq!(hit(&ws, p), 3);
+    assert_eq!(visual_order(&ws)[0], 3);
+}
+
+#[test]
+fn floating_stacking_always_on_top_stays_above_other_floats() {
+    let mut ws = setup(true);
+    add_floating_on_top(&mut ws, 3, true);
+    let p = overlap(&ws);
+    assert!(ws.activate_window(&2));
+    settle(&mut ws);
+    // Activating another float raises it, but not over the pinned window.
+    assert_eq!(visual_order(&ws), vec![3, 2, 1]);
+    assert_eq!(hit(&ws, p), 3);
+}
+
+#[test]
+fn floating_stacking_without_always_on_top_keeps_existing_order() {
+    let mut ws = setup(true);
+    add_floating_on_top(&mut ws, 3, false);
+    assert!(ws.activate_window(&2));
+    settle(&mut ws);
+    assert_eq!(visual_order(&ws), vec![2, 3, 1]);
+    assert!(ws.activate_window(&1));
+    settle(&mut ws);
+    assert!(!ws.floating_window_above_scrolling(&3));
+}

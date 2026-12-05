@@ -245,6 +245,10 @@ pub trait LayoutElement {
     fn set_floating(&mut self, floating: bool);
     fn set_bounds(&self, bounds: Size<i32, Logical>);
     fn is_ignoring_opacity_window_rule(&self) -> bool;
+    /// Whether this window stays above other floating windows and the tiling layer.
+    fn is_always_on_top(&self) -> bool {
+        false
+    }
 
     fn is_urgent(&self) -> bool;
 
