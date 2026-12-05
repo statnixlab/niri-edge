@@ -38,7 +38,7 @@ subsequent refreshes.
 
 This implements activation-based family stacking. It does not clip a dialog
 to the parent's rectangle, move it with the parent, automatically move/minimize
-the family, or provide an always-on-top exception for picture-in-picture.
+the family.
 It applies to managed toplevel windows; layer-shell surfaces and ordinary popup
 surfaces are not reclassified. X11 applications depend on the parent/app-id
 information forwarded by Xwayland's window manager.
@@ -52,3 +52,27 @@ cargo test --release --locked -p niri --lib floating_stacking --jobs 4
 cargo test --release --locked -p niri-config --jobs 4
 cargo build --release --locked --bin niri --jobs 4
 ```
+
+## Always on top
+
+Applications' own "pin" or "keep above" buttons have no Wayland protocol, so
+niri never sees them, and following focus would lower those windows. A window
+can instead be kept on top by niri:
+
+```kdl
+window-rule {
+    match app-id="^com[.]pylogmon[.]Manggo$"
+    always-on-top true
+}
+
+binds {
+    Mod+P { toggle-window-always-on-top; }
+}
+```
+
+`niri msg action toggle-window-always-on-top [--id ID]` does the same over IPC.
+An always-on-top window, together with its floating descendants, is never
+lowered behind the tiling layer and stays above other floating windows;
+relative order inside each group is unchanged, so dialogs stay above their
+owners. Pinning a tiled window makes it floating. The runtime toggle overrides
+the window rule for that window.

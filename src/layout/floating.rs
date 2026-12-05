@@ -82,6 +82,9 @@ niri_render_elements! {
 struct Data {
     /// This window is above the scrolling layer until it is explicitly lowered.
     above_tiling: bool,
+    /// This window, or a floating ancestor of it, is always on top: it is never
+    /// lowered behind the tiling layer and stays above other floating windows.
+    on_top: bool,
     /// Position relative to the working area.
     pos: Point<f64, SizeFrac>,
 
@@ -109,6 +112,7 @@ impl Data {
     ) -> Self {
         let mut rv = Self {
             above_tiling: true,
+            on_top: false,
             pos: Point::default(),
             logical_pos: Point::default(),
             size: Size::default(),
@@ -468,12 +472,65 @@ impl<W: LayoutElement> FloatingSpace<W> {
                 next += 1;
             }
         }
+        self.restack_always_on_top();
     }
 
     pub fn is_above_tiling(&self, id: &W::Id) -> bool {
-        self.idx_of(id).is_some_and(|idx| {
-            !self.options.layout.floating_windows_follow_focus || self.data[idx].above_tiling
-        })
+        self.idx_of(id)
+            .is_some_and(|idx| self.is_data_above_tiling(&self.data[idx]))
+    }
+
+    fn is_data_above_tiling(&self, data: &Data) -> bool {
+        !self.options.layout.floating_windows_follow_focus || data.above_tiling || data.on_top
+    }
+
+    /// Keep always-on-top windows (with their floating descendants) at the top of the stack.
+    ///
+    /// Stable: the relative order inside both groups is preserved, so children stay above
+    /// their parents.
+    pub fn restack_always_on_top(&mut self) {
+        let n = self.tiles.len();
+        let mut on_top: Vec<bool> = self
+            .tiles
+            .iter()
+            .map(|tile| tile.window().is_always_on_top())
+            .collect();
+        if !on_top.iter().any(|x| *x) {
+            for data in &mut self.data {
+                data.on_top = false;
+            }
+            return;
+        }
+        // Descendants of an always-on-top window follow it.
+        loop {
+            let mut changed = false;
+            for i in 0..n {
+                if on_top[i] {
+                    continue;
+                }
+                let win = self.tiles[i].window();
+                if (0..n).any(|j| on_top[j] && win.is_child_of(self.tiles[j].window())) {
+                    on_top[i] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut order: Vec<usize> = (0..n).filter(|&i| on_top[i]).collect();
+        order.extend((0..n).filter(|&i| !on_top[i]));
+        if order.iter().enumerate().any(|(pos, &i)| pos != i) {
+            let mut tiles: Vec<Option<Tile<W>>> = self.tiles.drain(..).map(Some).collect();
+            let data = std::mem::take(&mut self.data);
+            for &i in &order {
+                self.tiles.push(tiles[i].take().unwrap());
+                self.data.push(data[i]);
+            }
+        }
+        for (data, &i) in self.data.iter_mut().zip(&order) {
+            data.on_top = on_top[i];
+        }
     }
 
     pub fn raise_active(&mut self) {
@@ -488,10 +545,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
     ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>)> {
         self.tiles_with_render_positions()
             .zip(&self.data)
-            .filter(move |(_, data)| {
-                (!self.options.layout.floating_windows_follow_focus || data.above_tiling)
-                    == above_tiling
-            })
+            .filter(move |(_, data)| self.is_data_above_tiling(data) == above_tiling)
             .map(|(tile, _)| tile)
     }
 
@@ -686,6 +740,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         self.raise_window(idx, 0);
         self.active_window_id = Some(id.clone());
         self.bring_up_descendants_of(0);
+        self.restack_always_on_top();
 
         true
     }
@@ -1372,6 +1427,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
     }
 
     pub fn refresh(&mut self, is_active: bool, is_focused: bool) {
+        self.restack_always_on_top();
         let active = self.active_window_id.clone();
         for tile in &mut self.tiles {
             let win = tile.window_mut();
